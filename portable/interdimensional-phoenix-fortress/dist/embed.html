@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Phoenix Fortress · Embedded Adventure</title>
+    <style>
+      html, body {margin:0;min-height:100%;background:#090814}
+    </style>
+  </head>
+  <body>
+    <phoenix-fortress instance-id="embed" storage="off"></phoenix-fortress>
+    <script type="module">
+      const params = new URLSearchParams(location.search);
+      const game = document.querySelector("phoenix-fortress");
+      const instanceId = params.get("instanceId")?.slice(0, 100) || "embed";
+      game.setAttribute("instance-id", instanceId);
+      if (params.get("storage") === "local") game.setAttribute("storage", "local");
+      await import("./phoenix-fortress.js");
+
+      // Message transport is disabled unless the embedder specifies its own exact origin.
+      let parentOrigin = null;
+      try {
+        const candidate = new URL(params.get("parentOrigin") || "");
+        if (candidate.protocol === "https:" || (candidate.hostname === "localhost" && candidate.protocol === "http:")) {
+          parentOrigin = candidate.origin;
+        }
+      } catch { /* No cross-origin messaging by default. */ }
+
+      for (const type of ["progress", "complete", "reset", "realm-change"]) {
+        game.addEventListener("phoenix-fortress:" + type, event => {
+          if (!parentOrigin || window.parent === window) return;
+          window.parent.postMessage({
+            type: "phoenix-fortress:event",
+            event: type,
+            detail: event.detail
+          }, parentOrigin);
+        });
+      }
+      window.addEventListener("message", event => {
+        if (!parentOrigin || event.origin !== parentOrigin || event.source !== window.parent) return;
+        const message = event.data;
+        if (!message || message.type !== "phoenix-fortress:command") return;
+        if (message.command === "reset") game.reset();
+        if (message.command === "setRealm" && typeof message.realmId === "string") {
+          try { game.setRealm(message.realmId); } catch { /* Invalid realm ignored. */ }
+        }
+        if (message.command === "getSnapshot") {
+          window.parent.postMessage({
+            type: "phoenix-fortress:snapshot",
+            state: game.getSnapshot()
+          }, parentOrigin);
+        }
+      });
+    </script>
+  </body>
+</html>

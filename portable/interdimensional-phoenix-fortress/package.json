@@ -1,0 +1,12 @@
+{
+  "name": "@lost-legacies/interdimensional-phoenix-fortress",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Self-contained fantasy game and embeddable web component",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check dist/fortress-core.js && node --check dist/phoenix-fortress.js && node --test"
+  },
+  "engines": { "node": ">=22" }
+}
